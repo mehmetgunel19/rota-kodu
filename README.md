@@ -1,6 +1,6 @@
 # 🤖 Rota Kodu
 
-Kod bloklarını birleştirerek robotu labirentten çıkardığın, Python ve Tkinter ile yapılmış bir bulmaca oyunu. Anadolu motifli arayüzüyle (kilim, çini, kemer ve fenerler) eğlenerek algoritma mantığını öğretir.
+Kod bloklarını birleştirerek robotu labirentten çıkardığın, Python ve Tkinter ile yapılmış bir bulmaca oyunu. Anadolu motifli arayüzüyle eğlenerek algoritma mantığını öğretir.
 
 ## 🎮 Nasıl Oynanır?
 
