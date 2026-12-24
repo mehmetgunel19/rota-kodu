@@ -652,24 +652,25 @@ class Progress:
 # RENKLER, ÖLÇEK VE GÖRSELLER
 # ==========================================================================
 # ----- renk paleti ---------------------------------------------------------
-BG = "#0E1020"
-CARD = "#171A2E"
-RAISED = "#20243D"
-BORDER = "#2E3357"
-BORDER_HI = "#3A4070"
-TEXT = "#EEF0FF"
-MUTED = "#A3A8C9"
-INK = "#0E1020"
+BG = "#150E22"
+CARD = "#221733"
+RAISED = "#32213F"
+BORDER = "#6B4A34"
+BORDER_HI = "#A9793A"
+TEXT = "#F7ECD7"
+MUTED = "#C4B09C"
+INK = "#2A1014"
 CYAN = "#22D3EE"
+ACCENT = "#E0A84E"       # safran: arayüzün vurgu rengi
 PINK = "#F472B6"
 LIME = "#A3E635"
 RED = "#FB7185"
 GOLD = "#FBBF24"
 DIFFICULTY_RED = "#EF4444"
-BOARD_BG = "#0B0D1A"
-WALL = "#323870"
-WALL_EDGE = "#4C5499"
-FLOOR = "#1B1F38"
+BOARD_BG = "#0E1028"
+WALL = "#1D3A86"
+WALL_EDGE = "#1FA8A0"
+FLOOR = "#2A1E37"
 
 BLOCKS = {
     FORWARD: ("İleri Git", "#22D3EE"),
@@ -721,6 +722,10 @@ def choose_scale(root) -> float:
     fit = min(root.winfo_screenwidth() / 1280, root.winfo_screenheight() / 860)
     scale = max(0.85, min(dpi, fit))
     return scale
+
+
+def title_font(size: float) -> tuple:
+    return ("Georgia", -max(8, px(size)), "bold")
 
 
 # ----- görseller -----------------------------------------------------------
@@ -948,6 +953,198 @@ def coin_image(size: int, frame: int = 0):
         return image.resize((size, size), Image.LANCZOS)
 
     return cached(("coin", size, frame), make)
+
+
+# ==========================================================================
+# ANADOLU MOTİFLERİ
+# ==========================================================================
+TERRA = "#A63D2F"
+MADDER = "#5E1F2C"
+TURQUOISE = "#1FA8A0"
+SAFFRON = "#E0A84E"
+CREAM = "#F3E3C3"
+COBALT = "#1D3A86"
+NIGHT = "#0E1028"
+
+
+def _star8(draw, cx, cy, r, **style):
+    """Selçuklu sekiz köşeli yıldızı (iki karenin birleşimi)."""
+    inner = r * 0.765
+    points = []
+    for i in range(16):
+        a = math.pi * i / 8
+        d = r if i % 2 == 0 else inner
+        points.append((cx + d * math.cos(a), cy + d * math.sin(a)))
+    draw.polygon(points, **style)
+
+
+def _diamond(draw, cx, cy, rx, ry, color):
+    draw.polygon([(cx, cy - ry), (cx + rx, cy), (cx, cy + ry), (cx - rx, cy)], fill=color)
+
+
+def menu_backdrop(w: int, h: int, glow_x: int):
+    def make():
+        top, bottom = to_rgba("#0C0F26"), to_rgba("#1E1026")
+        ramp = Image.new("RGBA", (1, h))
+        for y in range(h):
+            k = y / max(1, h - 1)
+            ramp.putpixel((0, y), tuple(int(top[i] + (bottom[i] - top[i]) * k) for i in range(3)) + (255,))
+        image = ramp.resize((w, h))
+
+        lattice = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(lattice)
+        step = max(40, px(84))
+        for row, y in enumerate(range(0, h + step, step)):
+            for x in range(0, w + step, step):
+                _star8(draw, x, y, step * 0.30, outline=to_rgba(SAFFRON, 22))
+                _diamond(draw, x + step / 2, y + step / 2, step * 0.07, step * 0.07,
+                         to_rgba(TURQUOISE, 34))
+        image.alpha_composite(lattice)
+
+        glow = Image.new("L", (w // 4, h // 4), 0)
+        r = h * 0.11
+        ImageDraw.Draw(glow).ellipse(
+            [glow_x / 4 - r, h / 8 - r, glow_x / 4 + r, h / 8 + r], fill=70)
+        glow = glow.filter(ImageFilter.GaussianBlur(r * 0.55)).resize((w, h))
+        warm = Image.new("RGBA", (w, h), to_rgba("#C2622F"))
+        warm.putalpha(glow)
+        image.alpha_composite(warm)
+        return image
+
+    return cached(("backdrop", w, h, glow_x), make)
+
+
+def kilim_band(w: int, h: int, flip: bool = False):
+    def make():
+        ss = 3
+        W, H = w * ss, h * ss
+        image = Image.new("RGBA", (W, H), to_rgba(MADDER))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle([0, H * 0.16, W, H * 0.84], fill=to_rgba(TERRA))
+        unit = H * 1.5
+        count = int(W / unit) + 2
+        start = (W - (count - 1) * unit) / 2
+        for i in range(count):
+            x = start + i * unit
+            outer = (CREAM, SAFFRON)[i % 2]
+            # basamaklı baklava (kilim göbeği)
+            for level, color in ((1.0, outer), (0.66, COBALT), (0.34, TURQUOISE)):
+                half = H * 0.31 * level
+                for k, part in ((1.0, 0.34), (0.67, 0.67), (0.34, 1.0)):
+                    draw.rectangle([x - half * k * 1.5, H / 2 - half * part,
+                                    x + half * k * 1.5, H / 2 + half * part], fill=to_rgba(color))
+            _diamond(draw, x + unit / 2, H / 2, H * 0.11, H * 0.17, to_rgba(SAFFRON))
+        tooth = H * 0.32
+        edge = H if not flip else 0
+        sign = -1 if not flip else 1
+        x = 0.0
+        while x < W:
+            draw.polygon([(x, edge), (x + tooth / 2, edge + sign * H * 0.14),
+                          (x + tooth, edge)], fill=to_rgba(CREAM))
+            x += tooth
+        for y in (H * 0.14, H * 0.86):
+            draw.line([(0, y), (W, y)], fill=to_rgba(SAFFRON), width=ss * 2)
+        return image.resize((w, h), Image.LANCZOS)
+
+    return cached(("kilim", w, h, flip), make)
+
+
+def _arch_points(x0, y0, x1, y1, steps=40):
+    """Sivri Osmanlı kemeri."""
+    w = x1 - x0
+    spring = y0 + w * 0.56
+    mid = (x0 + x1) / 2
+    left = []
+    for i in range(steps + 1):
+        t = i / steps
+        ax, ay = x0, spring
+        bx, by = x0, spring - w * 0.36
+        cx, cy = mid - w * 0.17, y0 + w * 0.09
+        dx, dy = mid, y0
+        u = 1 - t
+        left.append((u**3 * ax + 3*u*u*t * bx + 3*u*t*t * cx + t**3 * dx,
+                     u**3 * ay + 3*u*u*t * by + 3*u*t*t * cy + t**3 * dy))
+    right = [(x0 + x1 - x, y) for x, y in reversed(left[:-1])]
+    return [(x0, y1)] + left + right + [(x1, y1)]
+
+
+def arch_niche(w: int, h: int):
+    def make():
+        ss = 3
+        W, H = w * ss, h * ss
+        image = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        m = W * 0.015
+        draw.polygon(_arch_points(m, m, W - m, H - m), fill=to_rgba(SAFFRON))
+        m2 = W * 0.035
+        draw.polygon(_arch_points(m2, m2, W - m2, H - m2), fill=to_rgba(COBALT))
+
+        # çini kuşağı
+        tiles = Image.new("RGBA", (W, H), to_rgba(COBALT))
+        pen = ImageDraw.Draw(tiles)
+        step = W / 10
+        for row in range(int(H / step) + 2):
+            for col in range(11):
+                x, y = col * step, row * step
+                _star8(pen, x, y, step * 0.36, fill=to_rgba(TURQUOISE))
+                _star8(pen, x, y, step * 0.17, fill=to_rgba(CREAM))
+                _diamond(pen, x + step / 2, y + step / 2, step * 0.14, step * 0.14, to_rgba(TERRA))
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).polygon(_arch_points(m2, m2, W - m2, H - m2), fill=255)
+        image.paste(tiles, (0, 0), mask)
+
+        m3 = W * 0.13
+        draw.polygon(_arch_points(m3, m3, W - m3, H - m3 * 0.75), fill=to_rgba(SAFFRON))
+        m4 = W * 0.148
+        draw.polygon(_arch_points(m4, m4, W - m4, H - m4 * 0.72), fill=to_rgba(NIGHT))
+        _star8(draw, W / 2, H * 0.43, W * 0.27, outline=to_rgba(SAFFRON, 60), width=ss * 2)
+        return image.resize((w, h), Image.LANCZOS)
+
+    return cached(("arch", w, h), make)
+
+
+def lantern(size: int):
+    """Pirinç fener; zinciri ayrı çizilir. Görselin merkezi camın ortasıdır."""
+    def make():
+        ss = 4
+        S = size * ss
+        image = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        glow = Image.new("RGBA", (S, S), to_rgba("#FFB547", 0))
+        ImageDraw.Draw(glow).ellipse([S * .24, S * .24, S * .76, S * .76],
+                                     fill=to_rgba("#FFB547", 150))
+        image.alpha_composite(glow.filter(ImageFilter.GaussianBlur(S * 0.09)))
+        draw = ImageDraw.Draw(image)
+
+        def poly(points, color):
+            draw.polygon([(x * S, y * S) for x, y in points], fill=to_rgba(color))
+
+        draw.ellipse([S * .47, S * .15, S * .53, S * .22], outline=to_rgba(SAFFRON), width=ss * 2)
+        poly([(.5, .21), (.62, .32), (.38, .32)], SAFFRON)
+        poly([(.38, .32), (.62, .32), (.68, .50), (.59, .68), (.41, .68), (.32, .50)], SAFFRON)
+        poly([(.40, .345), (.485, .345), (.485, .655), (.425, .655), (.35, .50)], "#FFD98A")
+        poly([(.515, .345), (.60, .345), (.65, .50), (.575, .655), (.515, .655)], "#FF9F43")
+        _diamond(draw, S * .5, S * .50, S * .05, S * .09, to_rgba(TERRA))
+        poly([(.41, .68), (.59, .68), (.55, .74), (.45, .74)], SAFFRON)
+        poly([(.47, .74), (.53, .74), (.5, .84)], TURQUOISE)
+        return image.resize((size, size), Image.LANCZOS)
+
+    return cached(("lantern", size), make)
+
+
+def divider(w: int, h: int):
+    def make():
+        ss = 3
+        W, H = w * ss, h * ss
+        image = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle([0, H * .45, W * .40, H * .55], fill=to_rgba(SAFFRON))
+        draw.rectangle([W * .60, H * .45, W, H * .55], fill=to_rgba(SAFFRON))
+        for x, r, color in ((.44, .28, TURQUOISE), (.50, .48, TERRA), (.56, .28, TURQUOISE)):
+            _diamond(draw, W * x, H / 2, H * r, H * r, to_rgba(color))
+        _diamond(draw, W * .5, H / 2, H * .18, H * .18, to_rgba(CREAM))
+        return image.resize((w, h), Image.LANCZOS)
+
+    return cached(("divider", w, h), make)
 
 
 # ==========================================================================
@@ -1379,8 +1576,8 @@ class Board:
         size = max(6, self.cell // 6)
         x, y = self._center(*cell)
         x, y = x + self.shake[0], y + self.shake[1]
-        image = rounded_box(size, size, size // 2, mix_color(FLOOR, CYAN, 0.75),
-                      glow=CYAN, glow_size=max(3, size // 2), glow_alpha=150)
+        image = rounded_box(size, size, size // 2, mix_color(FLOOR, ACCENT, 0.75),
+                      glow=ACCENT, glow_size=max(3, size // 2), glow_alpha=150)
         self.canvas.create_image(x, y, image=image, tags=("board", "trail"))
 
     def sync(self):
@@ -1681,9 +1878,9 @@ class Workspace:
             if block is None:
                 height = max(m.row, int(self.ghost_h * m.k))
                 c.create_image(x + width / 2, cursor + height / 2, tags="prog",
-                               image=rounded_box(width, height, m.radius, mix_color(CARD, CYAN, 0.18)))
+                               image=rounded_box(width, height, m.radius, mix_color(CARD, ACCENT, 0.18)))
                 c.create_rectangle(x + 2, cursor + 2, x + width - 2, cursor + height - 2,
-                                   outline=CYAN, width=px(2), dash=(6, 4), tags="prog")
+                                   outline=ACCENT, width=px(2), dash=(6, 4), tags="prog")
             else:
                 height = self._draw_block(block, x, cursor, width, depth)
                 mids.append(cursor + height / 2)
@@ -2052,11 +2249,11 @@ TUTORIALS = {
 
 class Button:
     STYLES = {
-        "primary": (CYAN, None, INK, CYAN),
+        "primary": (ACCENT, "#F3E3C3", INK, ACCENT),
         "gold": (GOLD, None, INK, GOLD),
         "normal": (RAISED, BORDER_HI, TEXT, None),
         "danger": (RAISED, RED, "#FDA4AF", None),
-        "selected": (mix_color(RAISED, CYAN, 0.2), CYAN, CYAN, None),
+        "selected": (mix_color(RAISED, ACCENT, 0.2), ACCENT, ACCENT, None),
     }
 
     def __init__(self, screen, rect, text, command, style="normal", icon=None,
@@ -2080,7 +2277,7 @@ class Button:
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2 - (px(2) if self.hover else 0)
         fill, outline, color, glow = self.STYLES[self.style]
         if not self.enabled:
-            fill, outline, color, glow = CARD, BORDER, "#5C628A", None
+            fill, outline, color, glow = CARD, BORDER, "#7E6B80", None
         elif self.hover:
             fill = mix_color(fill, "#FFFFFF", 0.14)
             outline = outline and mix_color(outline, "#FFFFFF", 0.25)
@@ -2160,8 +2357,7 @@ class Screen:
         c.create_image(w / 2, h / 2, image=veil(w, h, 205), tags=tags)
         pw, ph = min(w - px(40), px(940)), min(h - px(24), px(610))
         x, y = (w - pw) / 2, (h - ph) / 2
-        c.create_image(w / 2, h / 2, tags=tags, image=rounded_box(
-            pw, ph, px(22), CARD, outline=BORDER_HI, width=1, shadow=px(18)))
+        self.popup_frame(x, y, pw, ph, tags)
         c.create_text(x + px(28), y + px(36), anchor="w", text="Açıklamalar",
                       fill=TEXT, font=ui_font(24, True), tags=tags)
         gap, head, foot = px(12), px(70), px(74)
@@ -2258,8 +2454,36 @@ class Screen:
         else:
             self.back()
 
-    def background(self, color=BG):
-        self.c.create_rectangle(0, 0, self.w, self.h, fill=color, outline=color)
+    def background(self, band=28, glow=0.5):
+        w, h, band = self.w, self.h, px(band)
+        self.c.create_image(w / 2, h / 2,
+                            image=menu_backdrop(w, h, int(w * glow)))
+        self.c.create_image(w / 2, band / 2, image=kilim_band(w, band))
+        self.c.create_image(w / 2, h - band / 2, image=kilim_band(w, band, True))
+
+    def hang_lanterns(self, spots, size=92):
+        """spots: (x, zincir boyu) çiftleri; zincir üst bordürden sarkar."""
+        size, top = px(size), px(28)
+        self.lanterns = []
+        for index, (x, length) in enumerate(spots):
+            chain = self.c.create_line(x, top, x, top + length, fill="#A9793A", width=px(2))
+            item = self.c.create_image(x, top + length + size * 0.33,
+                                       image=lantern(size))
+            self.lanterns.append(((x, top), length, size, index * 1.9, chain, item))
+
+    def swing_lanterns(self, now):
+        for (ax, ay), length, size, phase, chain, item in self.lanterns:
+            angle = math.sin(now * 1.3 + phase) * 0.07
+            ex, ey = ax + math.sin(angle) * length, ay + math.cos(angle) * length
+            self.c.coords(chain, ax, ay, ex, ey)
+            self.c.coords(item, ex + math.sin(angle) * size * 0.33, ey + size * 0.33)
+
+    def popup_frame(self, x, y, w, h, tags=""):
+        """Safran çerçeveli, üstünde kilim şeridi olan pencere."""
+        self.c.create_image(x + w / 2, y + h / 2, tags=tags, image=rounded_box(
+            w, h, px(22), CARD, outline=ACCENT, width=px(2), shadow=px(18)))
+        self.c.create_image(x + w / 2, y + px(9), tags=tags,
+                            image=kilim_band(int(w - px(56)), px(12)))
 
     def card(self, x, y, w, h, fill=CARD, radius=16, outline=BORDER, **extra):
         extra.setdefault("shadow", px(10))
@@ -2274,40 +2498,52 @@ class Screen:
 # ==========================================================================
 class MenuScreen(Screen):
     def build(self, w, h):
-        self.background()
-        left_w, gap, side = px(320), px(90), min(px(400), int(h * 0.6))
+        band = px(28)
+        left_w, gap = px(330), px(80)
+        side = max(px(300), min(px(410), int(w - left_w - gap - px(140))))
+        arch_h = min(int(side * 1.22), h - 2 * band - px(36))
+        side = min(side, int(arch_h / 1.1))
         x = (w - left_w - gap - side) / 2
-        y = h / 2 - px(220)
+        cx, cy = x + left_w + gap + side / 2, h / 2
+        self.background(glow=cx / w)
+
         first, second = GAME_NAME.upper().split()
-        self.text(x, y, first, 72, bold=True, anchor="nw")
-        glow = mix_color(BG, CYAN, 0.28)
-        for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, 2)):
-            self.text(x + px(dx), y + px(82 + dy), second, 72, glow, True, anchor="nw")
-        self.text(x, y + px(82), second, 72, CYAN, True, anchor="nw")
-        self.text(x + px(2), y + px(186), "Blokları diz, robotu çıkışa ulaştır.",
-                  16, MUTED, anchor="nw")
+        y = h / 2 - px(244)
+        mid = x + left_w / 2
+        for word, dy, color in ((first, 0, CREAM), (second, 70, SAFFRON)):
+            for offset, tint in ((5, MADDER), (0, color)):
+                self.c.create_text(mid + px(offset), y + px(dy + offset), text=word,
+                                   anchor="n", fill=tint, font=("Georgia", -px(66), "bold"))
+        self.c.create_image(mid, y + px(160), image=divider(left_w, px(18)))
+        self.text(mid, y + px(188), "Blokları diz, robotu çıkışa ulaştır.",
+                  15, "#C9B9A6")
 
         progress = self.app.progress
         number = progress.next_level(len(LEVELS))
         label = f"Devam Et · Bölüm {number}" if progress.stars else "Oyna"
-        top = y + px(236)
+        top = y + px(216)
         self.button((x, top, left_w, px(56)), label,
                     lambda: self.app.open_level(number), "primary", "play", 17)
-        self.button((x, top + px(70), left_w, px(56)), "Bölümler",
-                    self.app.open_levels, icon="grid", size=16)
-        self.button((x, top + px(140), left_w, px(56)), "Açıklamalar",
-                    self.open_help, icon="help", size=16)
-        self.button((x, top + px(210), left_w, px(56)), "Çıkış",
-                    self.app.quit, icon="clear", size=16)
+        self.button((x, top + px(68), left_w, px(52)), "Bölümler",
+                    self.app.open_levels, "normal", "grid", 16)
+        self.button((x, top + px(132), left_w, px(52)), "Açıklamalar",
+                    self.open_help, "normal", "help", 16)
+        self.button((x, top + px(196), left_w, px(52)), "Çıkış",
+                    self.app.quit, "normal", "clear", 16)
 
-        cx, cy = x + left_w + gap + side / 2, h / 2
-        self.card(cx - side / 2, cy - side / 2, side, side, radius=32)
-        self.c.create_oval(cx - side * 0.24, cy + side * 0.34, cx + side * 0.24,
-                           cy + side * 0.39, fill=BOARD_BG, outline="")
-        self.robot_pos = (cx, cy)
-        self.robot_size = int(side * 0.8)
+        self.c.create_image(cx, cy, image=arch_niche(side, arch_h))
+        floor = cy + arch_h * 0.36
+        self.c.create_image(cx, floor, image=rounded_box(
+            int(side * 0.60), px(16), px(4), TERRA, outline=SAFFRON, width=px(2)))
+        self.robot_size = int(side * 0.64)
+        self.robot_pos = (cx, floor - self.robot_size * 0.45)
         self.robot_item = self.c.create_image(
-            cx, cy, image=mascot(self.robot_size, 0))
+            *self.robot_pos, image=mascot(self.robot_size, 0))
+
+        # kemerin iki yanında sallanan fenerler
+        edge = side / 2 + px(30)
+        self.hang_lanterns([(lx, h * drop) for lx, drop in ((cx - edge, 0.17), (cx + edge, 0.27))
+                            if lx + px(31) <= w])
 
     def start(self):
         self.anim.add_ticker("menu", self._tick, tag="screen")
@@ -2315,10 +2551,11 @@ class MenuScreen(Screen):
     def _tick(self, _dt, now):
         frame = int(now * 12) % 16
         cx, cy = self.robot_pos
-        self.c.coords(self.robot_item, cx, cy + math.sin(now * 2) * px(5))
+        self.c.coords(self.robot_item, cx, cy + math.sin(now * 2) * px(4))
         blink = now % 3.4 > 3.22          # arada bir mutlu mutlu göz kırpar
         self.c.itemconfigure(self.robot_item,
                              image=mascot(self.robot_size, frame, blink))
+        self.swing_lanterns(now)
 
 
 # ==========================================================================
@@ -2344,9 +2581,9 @@ class LevelCard:
         cx, top = (x0 + x1) / 2, y0 - lift
         stars = progress.stars.get(level.number, 0)
         current = self.enabled and level.number not in progress.stars
-        fill = CARD if self.enabled else "#121427"
-        outline = CYAN if (current or self.hover) else BORDER
-        glow = CYAN if (current or self.hover) else None
+        fill = CARD if self.enabled else "#1A1128"
+        outline = ACCENT if (current or self.hover) else BORDER
+        glow = ACCENT if (current or self.hover) else None
         c.create_image(cx, top + card_h / 2, tags=self.tag, image=rounded_box(
             w, card_h, px(16), fill, outline=outline, width=px(2) if glow else 1,
             shadow=px(8), glow=glow, glow_size=px(10) if glow else 0, glow_alpha=130))
@@ -2354,9 +2591,12 @@ class LevelCard:
         def text(y, value, size, color=TEXT, bold=False):
             c.create_text(cx, y, text=value, fill=color, font=ui_font(size, bold), tags=self.tag)
 
-        dim = TEXT if self.enabled else "#646A93"
-        text(top + card_h * 0.14, level.group, 12, MUTED if self.enabled else "#646A93")
-        text(top + card_h * 0.36, str(level.number), 46, dim, True)
+        dim = TEXT if self.enabled else "#87748C"
+        c.create_image(cx, top + px(8), tags=self.tag,
+                       image=kilim_band(int(w - px(36)), px(9)))
+        text(top + card_h * 0.18, level.group, 12, MUTED if self.enabled else "#87748C")
+        c.create_text(cx, top + card_h * 0.36, text=str(level.number), tags=self.tag,
+                      fill=SAFFRON if self.enabled else dim, font=title_font(46))
         if self.enabled:
             text(top + card_h * 0.62, level.name, 14, dim, True)
             size = px(24)
@@ -2365,7 +2605,7 @@ class LevelCard:
                                image=star_image(size, i < stars), tags=self.tag)
         else:
             text(top + card_h * 0.62, "Kilitli", 14, dim, True)
-            c.create_image(cx, top + card_h * 0.82, image=icon_image("lock", px(24), "#646A93"),
+            c.create_image(cx, top + card_h * 0.82, image=icon_image("lock", px(24), "#87748C"),
                            tags=self.tag)
 
         # zorluk barı (kartın altında)
@@ -2404,7 +2644,10 @@ class LevelsScreen(Screen):
         cell_w = (content_w - 4 * gap) / 5
         cell_h = min((h - px(200) - gap) / 2, px(290))
         top = max(px(100), (h - 2 * cell_h - gap) / 2)
-        self.text(left, top - px(50), "Bölümler", 32, bold=True, anchor="w")
+        self.c.create_text(left, top - px(50), text="Bölümler", anchor="w",
+                           fill=CREAM, font=title_font(34))
+        self.c.create_image(left + px(330), top - px(50),
+                            image=divider(px(220), px(16)))
         total = self.app.progress.total_stars
         item = self.text(left + content_w, top - px(50), f"{total} / {3 * len(LEVELS)}",
                          16, MUTED, anchor="e")
@@ -2448,7 +2691,7 @@ class GameScreen(Screen):
     # ----- çizim -----------------------------------------------------------
     def build(self, w, h):
         self.workspace.cancel_drag()
-        self.background()
+        self.background(band=10)
         level = self.level
         margin, top, gap = px(24), px(72), px(16)
         height = h - top - px(20)
@@ -2507,7 +2750,7 @@ class GameScreen(Screen):
         self.stop_button = self.button((x + unit * 1.4 + gap, y, unit, h1), "Durdur",
                                        self.stop_run, "danger", "stop", 13)
         self.step_button = self.button((x + unit * 2.4 + 2 * gap, y, unit, h1), "Adım Adım",
-                                       self.step, icon="step", size=13)
+                                       self.step, icon="step", size=12)
         half = (width - gap) / 2
         row = y + h1 + gap
         self.button((x, row, half, h2), "Sıfırla", self.reset_run, icon="reset", size=13)
@@ -2586,8 +2829,7 @@ class GameScreen(Screen):
         pw = min(w - px(40), px(520))
         ph = px(232 + 54 * len(specs))
         x, y = (w - pw) / 2, (h - ph) / 2
-        c.create_image(w / 2, h / 2, tags=tags, image=rounded_box(
-            pw, ph, px(22), CARD, outline=GOLD, width=px(2), shadow=px(18)))
+        self.popup_frame(x, y, pw, ph, tags)
         c.create_text(x + px(28), y + px(36), anchor="w", text=f"İpucu · Bölüm {number}",
                       fill=TEXT, font=ui_font(22, True), tags=tags)
         c.create_image(x + px(42), y + px(84), image=coin_image(px(28)), tags=tags)
@@ -2648,12 +2890,11 @@ class GameScreen(Screen):
         ph = px(222) + first + second
         x, y = (w - pw) / 2, (h - ph) / 2
         c.create_image(w / 2, h / 2, image=veil(w, h, 190), tags=tags)
-        c.create_image(w / 2, h / 2, tags=tags, image=rounded_box(
-            pw, ph, px(22), CARD, outline=GOLD, width=px(2), shadow=px(18)))
+        self.popup_frame(x, y, pw, ph, tags)
         c.create_text(x + px(28), y + px(36), anchor="w", text=f"İpucu {step} / {limit}",
                       fill=TEXT, font=ui_font(22, True), tags=tags)
         top = y + px(68)
-        for heading, color, body, size in (("Yerleşen parça", CYAN, placed, first),
+        for heading, color, body, size in (("Yerleşen parça", ACCENT, placed, first),
                                            ("Sırada ne yapmalısın?", GOLD, ahead, second)):
             c.create_text(x + px(28), top, anchor="nw", text=heading, fill=color,
                           font=ui_font(13, True), tags=tags)
@@ -2826,7 +3067,7 @@ class GameScreen(Screen):
         height = box[3] - box[1] + px(28)
         c.coords(item, cx, bottom - height / 2)
         c.create_image(cx, bottom - height / 2, tags=("toast", "overlay"), image=rounded_box(
-            width, height, px(12), "#2B1F38", outline=PINK, width=px(2), shadow=px(8)))
+            width, height, px(12), "#4A1E28", outline=ACCENT, width=px(2), shadow=px(8)))
         c.tag_raise(item)
         c.tag_raise("help")
         self.toast_rect = (cx - width / 2, bottom - height, cx + width / 2, bottom)
@@ -2851,11 +3092,11 @@ class GameScreen(Screen):
         y = max(px(76), min(cy - px(50), self.h - h - px(16)))
         tags = ("tutorial", "overlay")
         c.create_image(x + w / 2, y + h / 2, tags=tags, image=rounded_box(
-            w, h, px(16), RAISED, outline=CYAN, width=px(2),
-            shadow=px(14), glow=CYAN, glow_size=px(10), glow_alpha=120))
+            w, h, px(16), RAISED, outline=ACCENT, width=px(2),
+            shadow=px(14), glow=ACCENT, glow_size=px(10), glow_alpha=120))
         c.create_polygon(x - px(14), cy, x + px(2), cy - px(12),
-                         x + px(2), cy + px(12), fill=CYAN, outline="", tags=tags)
-        c.create_text(x + px(20), y + px(28), anchor="w", text=title, fill=CYAN,
+                         x + px(2), cy + px(12), fill=ACCENT, outline="", tags=tags)
+        c.create_text(x + px(20), y + px(28), anchor="w", text=title, fill=ACCENT,
                       font=ui_font(15, True), tags=tags)
         c.create_text(x + px(20), y + px(52), anchor="nw", text=body, fill=TEXT,
                       width=w - px(40), font=ui_font(13), tags=tags)
@@ -2935,14 +3176,17 @@ class WinScreen(Screen):
         self.revealed = False
 
     def build(self, w, h):
-        self.background("#090A15")
+        self.background()
         cw, ch = px(600), px(440)
         x, y = (w - cw) / 2, (h - ch) / 2
         cx = w / 2
-        self.card(x, y, cw, ch, radius=24, shadow=px(24))
+        self.popup_frame(x, y, cw, ch)
+        self.hang_lanterns([(lx, h * drop) for lx, drop in
+                            ((x - px(70), 0.20), (x + cw + px(70), 0.30))
+                            if px(31) <= lx <= w - px(31)])
         last = self.level.number == len(LEVELS)
-        self.text(cx, y + px(50), "Tebrikler, oyunu bitirdin!" if last else "Başardın!",
-                  30, bold=True)
+        self.c.create_text(cx, y + px(52), fill=SAFFRON, font=title_font(32),
+                           text="Tebrikler, oyunu bitirdin!" if last else "Başardın!")
         self.star_items = []
         for i, size in enumerate((72, 104, 72)):
             sx, sy = cx + (i - 1) * px(102), y + px(140 if i == 1 else 150)
@@ -2984,6 +3228,8 @@ class WinScreen(Screen):
         self.app.particles.confetti(self.w, self.h, 140)
         for i in range(self.stars):
             self._pop(i, 0.25 + 0.32 * i)
+        self.anim.add_ticker("lanterns", lambda _dt, now: self.swing_lanterns(now),
+                             tag="screen")
         self.anim.tween(1.4, done=lambda: setattr(self, "revealed", True), tag="screen")
 
     def _pop(self, index, delay):
